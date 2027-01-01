@@ -1,0 +1,48 @@
+/// Tests for the lint namespace: shouting, repeated punctuation, slang, and spacing.
+namespace lint_tests
+
+/// Count findings of one kind.
+fn count_of(findings: Vec<lint.Finding>, kind: str) -> u64 {
+    let n: u64 = 0
+    for f in findings {
+        if f.kind == kind {
+            n += 1
+        }
+    }
+    n
+}
+
+test "flags an all-caps word as shouting" {
+    let findings = lint.scan("HELLO there", Map.new())
+    assert count_of(findings, "shouting") == 1
+}
+
+test "does not flag a short or mixed-case word" {
+    let findings = lint.scan("Hello ok", Map.new())
+    assert count_of(findings, "shouting") == 0
+}
+
+test "flags a repeated punctuation run" {
+    let findings = lint.scan("wow!!!", Map.new())
+    assert count_of(findings, "repeat-punct") == 1
+}
+
+test "flags slang when the slang map is provided" {
+    let findings = lint.scan("idk", fix.slang())
+    assert count_of(findings, "slang") == 1
+}
+
+test "flags a space before punctuation" {
+    let findings = lint.scan("hi , there", Map.new())
+    assert count_of(findings, "space-before-punct") == 1
+}
+
+test "flags a double space" {
+    let findings = lint.scan("this  is bad", Map.new())
+    assert count_of(findings, "double-space") == 1
+}
+
+test "render is empty when there are no findings" {
+    let findings = lint.scan("perfectly fine text", Map.new())
+    assert lint.render(findings).is_empty()
+}

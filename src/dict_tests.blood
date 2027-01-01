@@ -1,0 +1,59 @@
+/// Tests for the dict namespace: parsing, rendering, load/save, and path resolution.
+namespace dict_tests
+
+test "parse skips comments, blanks, and malformed lines" {
+    let entries = dict.parse("# a comment\n\nteh\tthe\njustonefield\n")
+    assert entries.len() == 1
+    assert entries[0].wrong == "teh"
+    assert entries[0].right == "the"
+}
+
+test "render then parse round-trips" {
+    let entries: Vec<dict.Entry> = []
+    entries.push(dict.Entry { wrong: "teh", right: "the" })
+    let text = dict.render(entries)
+    assert text == "teh\tthe\n"
+    let back = dict.parse(text)
+    assert back.len() == 1
+    assert back[0].wrong == "teh"
+}
+
+test "to_map lets a later entry win" {
+    let entries: Vec<dict.Entry> = []
+    entries.push(dict.Entry { wrong: "teh", right: "the" })
+    entries.push(dict.Entry { wrong: "teh", right: "da" })
+    let m = dict.to_map(entries)
+    assert m.lookup("teh") == .Some("da")
+}
+
+test "load returns an empty dictionary when the file is missing" {
+    provide { std.sys.MemFs } {
+        let entries = dict.load("/nope.txt")?
+        assert entries.len() == 0
+    }
+}
+
+test "save then load round-trips through MemFs" {
+    provide { std.sys.MemFs } {
+        let entries: Vec<dict.Entry> = []
+        entries.push(dict.Entry { wrong: "teh", right: "the" })
+        dict.save("/d.txt", entries)?
+        let back = dict.load("/d.txt")?
+        assert back.len() == 1
+        assert back[0].wrong == "teh"
+        assert back[0].right == "the"
+    }
+}
+
+test "resolve_path prefers an explicit flag" {
+    provide { std.sys.Env.Test } {
+        assert dict.resolve_path("/custom.txt") == "/custom.txt"
+    }
+}
+
+test "resolve_path falls back to the environment variable" {
+    provide { std.sys.Env.Test } {
+        std.sys.Env.Test.set("DISCORD_COMPANION_DICT", "/env.txt")
+        assert dict.resolve_path("") == "/env.txt"
+    }
+}
