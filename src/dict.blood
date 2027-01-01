@@ -1,0 +1,94 @@
+namespace dict
+
+/// One parsed dictionary line: the misspelling and its replacement.
+pub struct Entry {
+    wrong: str,
+    right: str
+}
+
+/// Parse dictionary text (`wrong<TAB>right` per line; `#` starts a comment).
+/// Bad lines are skipped so one typo in the file never breaks the tool.
+pub fn parse(text: str) -> Vec<Entry> {
+    let out: Vec<Entry> = []
+    for line in text.lines() {
+        let l = line.trim()
+        if l.is_empty() || l.starts_with("#") {
+            continue
+        }
+        let parts = l.split("\t")
+        if parts.len() == 2 {
+            let w = parts[0].trim()
+            let r = parts[1].trim()
+            if !w.is_empty() && !r.is_empty() {
+                out.push(Entry { wrong: w, right: r })
+            }
+        }
+    }
+    out
+}
+
+/// Serialize entries back to dictionary text.
+pub fn render(entries: Vec<Entry>) -> str {
+    let out = ""
+    for e in entries {
+        out.push("${e.wrong}\t${e.right}\n")
+    }
+    out
+}
+
+/// Load the dictionary file; a missing or unreadable file is an empty dictionary.
+pub fn load(path: str) -> Vec<Entry> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    if std.sys.Fs.exists(path)? {
+        parse(std.sys.Fs.read_text(path)?)
+    } else {
+        []
+    }
+}
+
+/// Write the dictionary file, creating its parent directory when needed.
+pub fn save(path: str, entries: Vec<Entry>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let parent = parent_dir(path)
+    if !parent.is_empty() && !std.sys.Fs.exists(parent)? {
+        std.sys.Fs.make_dir_all(parent)?
+    }
+    std.sys.write_text(path, render(entries))?
+}
+
+/// Directory part of a path, or "" when the path has no directory.
+pub fn parent_dir(path: str) -> str {
+    let n = path.len()
+    let i = n
+    while i > 0 {
+        if path.byte(i - 1) == '/' || path.byte(i - 1) == '\\' {
+            return path[0..i - 1].clone()
+        }
+        i -= 1
+    }
+    ""
+}
+
+/// Default dictionary location: --path wins, then $DISCORD_COMPANION_DICT,
+/// then <home>/.config/discord-companion/dictionary.txt.
+pub fn resolve_path(flag: str) -> str needs { std.sys.Env } {
+    if !flag.is_empty() {
+        return flag.clone()
+    }
+    let env = std.sys.Env.var("DISCORD_COMPANION_DICT") ?? ""
+    if !env.is_empty() {
+        return env
+    }
+    let home = std.sys.Env.var("HOME") ?? std.sys.Env.var("USERPROFILE") ?? ""
+    if home.is_empty() {
+        return "dictionary.txt"
+    }
+    "$home/.config/discord-companion/dictionary.txt"
+}
+
+/// Build a lookup map from entries; later entries win over earlier ones.
+pub fn to_map(move entries: Vec<Entry>) -> Map<str, str> {
+    let m = Map.new()
+    for e in move entries {
+        m.insert(e.wrong, e.right.clone())
+    }
+    m
+}

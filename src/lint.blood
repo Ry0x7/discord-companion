@@ -1,0 +1,105 @@
+/// Discord message linter: flags shouting, repeated punctuation, over-long lines, slang,
+/// space-before-punctuation, and double spaces.
+namespace lint
+
+/// One lint finding: which line, what kind, and a human-readable detail.
+pub struct Finding {
+    line: u64,
+    kind: str,
+    detail: str,
+}
+
+/// Common all-caps tokens that are acronyms or slang, not shouting.
+fn is_acronym(lower: str) -> bool {
+    lower == "http" || lower == "https" || lower == "html" || lower == "css"
+        || lower == "api" || lower == "url" || lower == "pdf" || lower == "faq"
+        || lower == "lol" || lower == "lmao" || lower == "rofl" || lower == "brb"
+        || lower == "omw" || lower == "tbh" || lower == "nvm" || lower == "idk"
+        || lower == "irl" || lower == "gg" || lower == "wp" || lower == "afk"
+        || lower == "dyk" || lower == "smh" || lower == "lmk" || lower == "ttyl"
+        || lower == "asap" || lower == "rsvp" || lower == "nsfw" || lower == "tmi"
+        || lower == "imo" || lower == "imho" || lower == "fyi" || lower == "psa"
+        || lower == "btw" || lower == "idc" || lower == "ty" || lower == "np"
+}
+
+/// Scan `text` and return every finding. `slang_map` maps slang (lowercased) to its expansion.
+pub fn scan(text: str, slang_map: Map<str, str>) -> Vec<Finding> {
+    let findings: Vec<Finding> = []
+    let lineno: u64 = 0
+    for line in text.lines() {
+        lineno += 1
+        if line.len() > 2000 {
+            findings.push(Finding {
+                line: lineno,
+                kind: "long-line",
+                detail: "line is ${line.len()} bytes; Discord caps messages at 2000 characters",
+            })
+        }
+        if line.contains("  ") {
+            findings.push(Finding {
+                line: lineno,
+                kind: "double-space",
+                detail: "line contains a double space",
+            })
+        }
+        let n = line.len()
+        let i: u64 = 0
+        while i < n {
+            let b = line.byte(i)
+            if i > 0 && line.byte(i - 1) == ' ' && fix.is_tight_punct(b) {
+                findings.push(Finding {
+                    line: lineno,
+                    kind: "space-before-punct",
+                    detail: "space before punctuation",
+                })
+            }
+            if b == '!' || b == '?' || b == '.' {
+                let run = fix.punct_run_at(line, i, b)
+                if run >= 3 {
+                    findings.push(Finding {
+                        line: lineno,
+                        kind: "repeat-punct",
+                        detail: "punctuation repeated ${run} times",
+                    })
+                }
+                i += run
+                continue
+            }
+            if fix.is_word_byte(b) {
+                let start = i
+                while i < n && fix.is_word_byte(line.byte(i)) {
+                    i += 1
+                }
+                let word = line[start..i]
+                let lower = fix.ascii_lower(word)
+                if fix.is_all_caps(word) && word.len() >= 4 && !is_acronym(lower) {
+                    findings.push(Finding {
+                        line: lineno,
+                        kind: "shouting",
+                        detail: "all-caps word '$word'",
+                    })
+                }
+                match slang_map.lookup(lower) {
+                    .Some(exp) => findings.push(Finding {
+                        line: lineno,
+                        kind: "slang",
+                        detail: "'$lower' is slang (try '$exp')",
+                    }),
+                    .None => (),
+                }
+                continue
+            }
+            i += 1
+        }
+    }
+    findings
+}
+
+/// Render findings as one line each; empty string when there are none.
+pub fn render(findings: Vec<Finding>) -> str {
+    let out = ""
+    for f in findings {
+        out.push("line ${f.line}: [${f.kind}] ${f.detail}\n")
+    }
+    out
+}

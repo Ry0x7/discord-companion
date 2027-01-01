@@ -1,0 +1,117 @@
+/// Discord permission helpers: a name→bit table, alias resolution, OR-combination, and hex display.
+namespace perms
+
+/// One named permission: its canonical Discord bit flag value.
+pub struct Perm {
+    name: str,
+    value: u64,
+}
+
+/// The full Discord permission table (bits 0..=30). Values are the official Discord bit flags.
+pub fn table() -> Vec<Perm> {
+    let t: Vec<Perm> = []
+    t.push(Perm { name: "CREATE_INSTANT_INVITE", value: 1 })
+    t.push(Perm { name: "KICK_MEMBERS", value: 2 })
+    t.push(Perm { name: "BAN_MEMBERS", value: 4 })
+    t.push(Perm { name: "ADMINISTRATOR", value: 8 })
+    t.push(Perm { name: "MANAGE_CHANNELS", value: 16 })
+    t.push(Perm { name: "MANAGE_GUILD", value: 32 })
+    t.push(Perm { name: "ADD_REACTIONS", value: 64 })
+    t.push(Perm { name: "VIEW_AUDIT_LOG", value: 128 })
+    t.push(Perm { name: "PRIORITY_SPEAKER", value: 256 })
+    t.push(Perm { name: "STREAM", value: 512 })
+    t.push(Perm { name: "VIEW_CHANNEL", value: 1024 })
+    t.push(Perm { name: "SEND_MESSAGES", value: 2048 })
+    t.push(Perm { name: "SEND_TTS_MESSAGES", value: 4096 })
+    t.push(Perm { name: "MANAGE_MESSAGES", value: 8192 })
+    t.push(Perm { name: "EMBED_LINKS", value: 16384 })
+    t.push(Perm { name: "ATTACH_FILES", value: 32768 })
+    t.push(Perm { name: "READ_MESSAGE_HISTORY", value: 65536 })
+    t.push(Perm { name: "MENTION_EVERYONE", value: 131072 })
+    t.push(Perm { name: "USE_EXTERNAL_EMOJIS", value: 262144 })
+    t.push(Perm { name: "VIEW_GUILD_INSIGHTS", value: 524288 })
+    t.push(Perm { name: "CONNECT", value: 1048576 })
+    t.push(Perm { name: "SPEAK", value: 2097152 })
+    t.push(Perm { name: "MUTE_MEMBERS", value: 4194304 })
+    t.push(Perm { name: "DEAFEN_MEMBERS", value: 8388608 })
+    t.push(Perm { name: "MOVE_MEMBERS", value: 16777216 })
+    t.push(Perm { name: "USE_VAD", value: 33554432 })
+    t.push(Perm { name: "CHANGE_NICKNAME", value: 67108864 })
+    t.push(Perm { name: "MANAGE_NICKNAMES", value: 134217728 })
+    t.push(Perm { name: "MANAGE_ROLES", value: 268435456 })
+    t.push(Perm { name: "MANAGE_WEBHOOKS", value: 536870912 })
+    t.push(Perm { name: "MANAGE_EMOJIS_AND_STICKERS", value: 1073741824 })
+    t
+}
+
+/// Resolve a permission name or alias to its bit value. Case-insensitive. `.None` if unknown.
+pub fn resolve(name: str) -> Option<u64> {
+    let n = fix.ascii_lower(name)
+    match n {
+        "create_instant_invite" | "create_invite" | "invite" => .Some(1),
+        "kick_members" | "kick" => .Some(2),
+        "ban_members" | "ban" => .Some(4),
+        "administrator" | "admin" => .Some(8),
+        "manage_channels" | "manage_channel" | "channels" => .Some(16),
+        "manage_guild" | "server" | "manage_server" => .Some(32),
+        "add_reactions" | "reactions" | "react" => .Some(64),
+        "view_audit_log" | "audit_log" | "audit" => .Some(128),
+        "priority_speaker" => .Some(256),
+        "stream" => .Some(512),
+        "view_channel" | "view" => .Some(1024),
+        "send_messages" | "send" | "talk" => .Some(2048),
+        "send_tts_messages" | "tts" => .Some(4096),
+        "manage_messages" | "manage_message" | "manage_msg" => .Some(8192),
+        "embed_links" | "embed" | "links" => .Some(16384),
+        "attach_files" | "attach" | "files" | "attachments" => .Some(32768),
+        "read_message_history" | "history" | "read_history" => .Some(65536),
+        "mention_everyone" | "everyone" | "mention_all" => .Some(131072),
+        "use_external_emojis" | "external_emojis" | "emojis" => .Some(262144),
+        "view_guild_insights" | "insights" => .Some(524288),
+        "connect" => .Some(1048576),
+        "speak" => .Some(2097152),
+        "mute_members" | "mute" => .Some(4194304),
+        "deafen_members" | "deafen" => .Some(8388608),
+        "move_members" | "move" => .Some(16777216),
+        "use_vad" | "vad" => .Some(33554432),
+        "change_nickname" | "nickname" | "nick" => .Some(67108864),
+        "manage_nicknames" | "manage_nickname" => .Some(134217728),
+        "manage_roles" | "roles" | "role" => .Some(268435456),
+        "manage_webhooks" | "webhooks" | "webhook" => .Some(536870912),
+        "manage_emojis_and_stickers" | "manage_emojis" | "emojis_and_stickers" | "stickers" => .Some(1073741824),
+        _ => .None,
+    }
+}
+
+/// OR-combine the bits for every name in `names`. `.None` if any name is unknown.
+pub fn combine(names: Vec<str>) -> Option<u64> {
+    let acc: u64 = 0
+    for name in names {
+        match resolve(name) {
+            .Some(v) => acc = acc | v,
+            .None => return .None,
+        }
+    }
+    .Some(acc)
+}
+
+/// Format `v` as uppercase hexadecimal with a `0x` prefix (no external dependency).
+pub fn hex_u64(v: u64) -> str {
+    if v == 0 {
+        return "0x0".clone()
+    }
+    let out = "0x"
+    let started = false
+    let i: u64 = 0
+    while i < 16 {
+        let shift = 60 - i * 4
+        let nibble = (v >> shift) & 15
+        if nibble != 0 || started {
+            started = true
+            let base: u64 = if nibble < 10 { 48 } else { 55 }
+            out.push_byte((base + nibble).to_u8())
+        }
+        i += 1
+    }
+    out
+}
