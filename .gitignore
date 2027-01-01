@@ -1,0 +1,14 @@
+# Build artifacts
+discord_companion.exe
+*.exe
+*.obj
+*.ilk
+*.pdb
+
+# Blood toolchain caches
+.blood/
+blood.lock
+
+# AI-only docs (kept local, never committed)
+HANDOFF.md
+docs/REA_*_FINDINGS.md
