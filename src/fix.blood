@@ -1,0 +1,287 @@
+namespace fix
+
+/// The result of fixing one message: the corrected text and how many edits were made.
+pub struct Outcome {
+    text: str,
+    changes: u64
+}
+
+/// Built-in corrections for common Discord typos. Keys are lowercase.
+pub fn builtin() -> Map<str, str> {
+    let m = Map.new()
+    m.insert("teh", "the")
+    m.insert("recieve", "receive")
+    m.insert("seperate", "separate")
+    m.insert("definately", "definitely")
+    m.insert("occured", "occurred")
+    m.insert("untill", "until")
+    m.insert("wich", "which")
+    m.insert("hte", "the")
+    m.insert("adn", "and")
+    m.insert("jsut", "just")
+    m.insert("thier", "their")
+    m.insert("alot", "a lot")
+    m.insert("becuase", "because")
+    m.insert("caugt", "caught")
+    m.insert("nmae", "name")
+    m.insert("shoudl", "should")
+    m.insert("taht", "that")
+    m.insert("ytou", "you")
+    m.insert("whta", "what")
+    m.insert("whre", "where")
+    m
+}
+
+/// Optional slang expansions, applied only with `--slang`. Keys are lowercase.
+pub fn slang() -> Map<str, str> {
+    let m = Map.new()
+    m.insert("u", "you")
+    m.insert("ur", "your")
+    m.insert("r", "are")
+    m.insert("im", "i'm")
+    m.insert("rn", "right now")
+    m.insert("brb", "be right back")
+    m.insert("omw", "on my way")
+    m.insert("tbh", "to be honest")
+    m.insert("nvm", "nevermind")
+    m.insert("idk", "i don't know")
+    m.insert("irl", "in real life")
+    m.insert("gg", "good game")
+    m.insert("wp", "well played")
+    m.insert("afk", "away from keyboard")
+    m.insert("dyk", "did you know")
+    m.insert("smh", "shake my head")
+    m.insert("lmk", "let me know")
+    m.insert("ttyl", "talk to you later")
+    m
+}
+
+/// A byte that can appear inside a word: ASCII letter, digit, underscore, apostrophe,
+/// or any UTF-8 continuation/lead byte (>= 0x80) so multi-byte characters stay whole.
+pub fn is_word_byte(b: u8) -> bool {
+    (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_' || b == '\'' || b >= 128
+}
+
+/// Lowercase the ASCII letters of `s`, leaving every other byte untouched.
+pub fn ascii_lower(s: str) -> str {
+    let out = ""
+    let n = s.len()
+    let i = 0
+    while i < n {
+        let c = s.byte(i)
+        if c >= 'A' && c <= 'Z' {
+            out.push_byte(c + 32)
+        } else {
+            out.push(s[i..i + 1])
+        }
+        i += 1
+    }
+    out
+}
+
+/// Uppercase the ASCII letters of `s`, leaving every other byte untouched.
+pub fn to_upper_ascii(s: str) -> str {
+    let out = ""
+    let n = s.len()
+    let i = 0
+    while i < n {
+        let c = s.byte(i)
+        if c >= 'a' && c <= 'z' {
+            out.push_byte(c - 32)
+        } else {
+            out.push(s[i..i + 1])
+        }
+        i += 1
+    }
+    out
+}
+
+/// True when `s` holds at least one letter and none of them are lowercase.
+pub fn is_all_caps(s: str) -> bool {
+    let n = s.len()
+    let i = 0
+    let has_letter = false
+    while i < n {
+        let c = s.byte(i)
+        if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') {
+            has_letter = true
+            if c >= 'a' && c <= 'z' {
+                return false
+            }
+        }
+        i += 1
+    }
+    has_letter
+}
+
+/// Upper-case the first ASCII letter of `s`; leave it alone otherwise.
+pub fn upper_first(s: str) -> str {
+    let n = s.len()
+    if n == 0 {
+        return s.clone()
+    }
+    let out = ""
+    let c0 = s.byte(0)
+    if c0 >= 'a' && c0 <= 'z' {
+        out.push_byte(c0 - 32)
+        let i = 1
+        while i < n {
+            out.push(s[i..i + 1])
+            i += 1
+        }
+    } else {
+        let i = 0
+        while i < n {
+            out.push(s[i..i + 1])
+            i += 1
+        }
+    }
+    out
+}
+
+/// Reshape `replacement` to echo the casing of `original`.
+pub fn match_case(original: str, replacement: str) -> str {
+    if original.len() == 0 {
+        return replacement.clone()
+    }
+    if is_all_caps(original) {
+        return to_upper_ascii(replacement)
+    }
+    let first = original.byte(0)
+    if first >= 'A' && first <= 'Z' && replacement.len() > 0 {
+        return upper_first(replacement)
+    }
+    replacement.clone()
+}
+
+/// Look up `word` (already lowercased) in `custom` first, then `builtin`.
+pub fn rule_for(word: str, custom: Map<str, str>, builtin_map: Map<str, str>) -> Option<str> {
+    let c = custom.lookup(word)
+    match c {
+        .Some(r) => .Some(r),
+        .None => builtin_map.lookup(word),
+    }
+}
+
+/// True for punctuation that should not have a space before it.
+pub fn is_tight_punct(b: u8) -> bool {
+    b == ',' || b == '.' || b == '!' || b == '?' || b == ';' || b == ':'
+}
+
+/// Length of the run of byte `b` starting at index `i` in `s`.
+pub fn punct_run_at(s: str, i: u64, b: u8) -> u64 {
+    let n = s.len()
+    let count: u64 = 0
+    let j = i
+    while j < n && s.byte(j) == b {
+        count += 1
+        j += 1
+    }
+    count
+}
+
+/// Fix a single line: whole-word dictionary replacement (case-aware), space-before-punctuation
+/// removal, and collapsing of 3+ runs of `!`/`?` to one. Trailing spaces are dropped.
+pub fn fix_line(line: str, custom: Map<str, str>, builtin_map: Map<str, str>, use_slang: bool, slang_map: Map<str, str>) -> Outcome {
+    let out = ""
+    let changes: u64 = 0
+    let n = line.len()
+    let i = 0
+    let space_run: u64 = 0
+    while i < n {
+        let c = line.byte(i)
+        if c == ' ' {
+            space_run += 1
+            i += 1
+            continue
+        }
+        if space_run > 0 {
+            if is_tight_punct(c) {
+                space_run = 0
+            } else {
+                let si = 0
+                while si < space_run {
+                    out.push(" ")
+                    si += 1
+                }
+                space_run = 0
+            }
+        }
+        if is_word_byte(c) {
+            let start = i
+            let j = i
+            while j < n && is_word_byte(line.byte(j)) {
+                j += 1
+            }
+            let word = line[start..j]
+            let lower = ascii_lower(word)
+            let repl = rule_for(lower, custom, builtin_map)
+            match repl {
+                .Some(r) => {
+                    out.push(match_case(word, r))
+                    changes += 1
+                },
+                .None => {
+                    if use_slang {
+                        match slang_map.lookup(lower) {
+                            .Some(r) => {
+                                out.push(match_case(word, r))
+                                changes += 1
+                            },
+                            .None => out.push(word),
+                        }
+                    } else {
+                        out.push(word)
+                    }
+                },
+            }
+            i = j
+            continue
+        }
+        if (c == '!' || c == '?') {
+            let run_len = punct_run_at(line, i, c)
+            if run_len >= 3 {
+                out.push(line[i..i + 1])
+                changes += 1
+                i += run_len
+                continue
+            }
+        }
+        out.push(line[i..i + 1])
+        i += 1
+    }
+    Outcome { text: out, changes }
+}
+
+/// Fix one message: apply `fix_line` per line, copying ``` code fences through untouched.
+pub fn run(text: str, custom: Map<str, str>, builtin_map: Map<str, str>, use_slang: bool) -> Outcome {
+    let slang_map = slang()
+    let out = ""
+    let changes: u64 = 0
+    let lines = text.lines()
+    let in_fence = false
+    let li = 0
+    let nl = lines.len()
+    while li < nl {
+        if li > 0 {
+            out.push("\n")
+        }
+        let line = lines[li]
+        if line.trim().starts_with("```") {
+            in_fence = !in_fence
+            out.push(line)
+            li += 1
+            continue
+        }
+        if in_fence {
+            out.push(line)
+            li += 1
+            continue
+        }
+        let fixed = fix_line(line, custom, builtin_map, use_slang, slang_map)
+        out.push(fixed.text)
+        changes += fixed.changes
+        li += 1
+    }
+    Outcome { text: out, changes }
+}

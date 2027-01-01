@@ -1,0 +1,6 @@
+/// Discord Companion: a Discord modding, spelling, and server-toolkit CLI written in Blood.
+Package {
+    name: "discord_companion"
+    src: "src"
+    entry: "discord_companion.main"
+}

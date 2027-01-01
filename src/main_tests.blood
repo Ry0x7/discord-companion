@@ -1,0 +1,52 @@
+/// End-to-end tests for the CLI entry point: dispatch, exit codes, and captured output.
+namespace main_tests
+
+test "fix corrects text passed as arguments" {
+    provide { std.sys.Stdio.Capture, std.sys.Env.Test, std.sys.MemFs } {
+        std.sys.Env.Test.push_arg("fix")
+        std.sys.Env.Test.push_arg("teh cat")
+        assert discord_companion.main() == 0
+        assert std.sys.Stdio.Capture.stdout_text()? == "the cat"
+    }
+}
+
+test "version prints the version string" {
+    provide { std.sys.Stdio.Capture, std.sys.Env.Test, std.sys.MemFs } {
+        std.sys.Env.Test.push_arg("version")
+        assert discord_companion.main() == 0
+        assert std.sys.Stdio.Capture.stdout_text()? == "discord-companion 0.1.0\n"
+    }
+}
+
+test "mod perms combines permission names to hex" {
+    provide { std.sys.Stdio.Capture, std.sys.Env.Test, std.sys.MemFs } {
+        std.sys.Env.Test.push_arg("mod")
+        std.sys.Env.Test.push_arg("perms")
+        std.sys.Env.Test.push_arg("admin")
+        assert discord_companion.main() == 0
+        assert std.sys.Stdio.Capture.stdout_text()? == "0x8 (8)\n"
+    }
+}
+
+test "an unknown command exits 1" {
+    provide { std.sys.Stdio.Capture, std.sys.Env.Test, std.sys.MemFs } {
+        std.sys.Env.Test.push_arg("bogus")
+        assert discord_companion.main() == 1
+    }
+}
+
+test "lint --strict exits 1 when issues are found" {
+    provide { std.sys.Stdio.Capture, std.sys.Env.Test, std.sys.MemFs } {
+        std.sys.Env.Test.push_arg("lint")
+        std.sys.Env.Test.push_arg("--strict")
+        std.sys.Env.Test.push_arg("HELLO!!!")
+        assert discord_companion.main() == 1
+    }
+}
+
+test "no arguments prints usage and exits 0" {
+    provide { std.sys.Stdio.Capture, std.sys.Env.Test, std.sys.MemFs } {
+        assert discord_companion.main() == 0
+        assert std.sys.Stdio.Capture.stdout_text()?.contains("USAGE")
+    }
+}

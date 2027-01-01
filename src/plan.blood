@@ -1,0 +1,96 @@
+/// Discord server blueprints: a recommended channel and role layout per size tier.
+namespace plan
+
+/// The valid tier names, for help output.
+pub fn tiers() -> str {
+    "small, medium, large"
+}
+
+/// True when `name` is a valid tier.
+pub fn is_tier(name: str) -> bool {
+    name == "small" || name == "medium" || name == "large"
+}
+
+/// Render the blueprint for `tier`. `.None` when `tier` is not a known tier.
+pub fn blueprint(tier: str) -> Option<str> {
+    match tier {
+        "small" => .Some(small()),
+        "medium" => .Some(medium()),
+        "large" => .Some(large()),
+        _ => .None,
+    }
+}
+
+fn small() -> str {
+    let out = ""
+    out.push("=== Discord server plan: SMALL (a few friends / one group) ===\n")
+    out.push("\n")
+    out.push("ROLES (2)\n")
+    out.push("  @admin      ADMINISTRATOR, MANAGE_ROLES, MANAGE_CHANNELS\n")
+    out.push("  @member     VIEW_CHANNEL, SEND_MESSAGES, ADD_REACTIONS, CONNECT, SPEAK\n")
+    out.push("\n")
+    out.push("CHANNELS (3)\n")
+    out.push("  #general            (text)   everyone: view + send\n")
+    out.push("  #media              (text)   everyone: view + send\n")
+    out.push("  Lounge              (voice)  everyone: connect + speak\n")
+    out.push("\n")
+    out.push("Keep it minimal: one text channel per topic, one voice channel.\n")
+    out
+}
+
+fn medium() -> str {
+    let out = ""
+    out.push("=== Discord server plan: MEDIUM (a growing community) ===\n")
+    out.push("\n")
+    out.push("ROLES (4)\n")
+    out.push("  @admin      ADMINISTRATOR, MANAGE_ROLES, MANAGE_CHANNELS, MANAGE_GUILD\n")
+    out.push("  @mod        KICK_MEMBERS, BAN_MEMBERS, MANAGE_MESSAGES, MANAGE_NICKNAMES\n")
+    out.push("  @member     VIEW_CHANNEL, SEND_MESSAGES, ADD_REACTIONS, ATTACH_FILES, CONNECT, SPEAK\n")
+    out.push("  @bot        SEND_MESSAGES, EMBED_LINKS, ATTACH_FILES, READ_MESSAGE_HISTORY\n")
+    out.push("\n")
+    out.push("CHANNELS (7) grouped under categories\n")
+    out.push("  [INFO]\n")
+    out.push("    #welcome            (text)   read-only for @member\n")
+    out.push("    #rules              (text)   read-only for @member\n")
+    out.push("  [COMMUNITY]\n")
+    out.push("    #general            (text)   @member: view + send\n")
+    out.push("    #media              (text)   @member: view + send\n")
+    out.push("  [VOICE]\n")
+    out.push("    Lounge              (voice)  @member: connect + speak\n")
+    out.push("    AFK                 (voice)  auto-move target\n")
+    out.push("\n")
+    out.push("Set #welcome read-only, give @mod MANAGE_MESSAGES, and enable Server Insights.\n")
+    out
+}
+
+fn large() -> str {
+    let out = ""
+    out.push("=== Discord server plan: LARGE (a big community / server) ===\n")
+    out.push("\n")
+    out.push("ROLES (6)\n")
+    out.push("  @owner      ADMINISTRATOR\n")
+    out.push("  @admin      ADMINISTRATOR, MANAGE_ROLES, MANAGE_CHANNELS, MANAGE_GUILD, MANAGE_WEBHOOKS\n")
+    out.push("  @mod        KICK_MEMBERS, BAN_MEMBERS, MANAGE_MESSAGES, MANAGE_NICKNAMES, MUTE_MEMBERS, DEAFEN_MEMBERS, MOVE_MEMBERS\n")
+    out.push("  @bot        SEND_MESSAGES, EMBED_LINKS, ATTACH_FILES, READ_MESSAGE_HISTORY, MANAGE_MESSAGES, MANAGE_ROLES\n")
+    out.push("  @member     VIEW_CHANNEL, SEND_MESSAGES, ADD_REACTIONS, ATTACH_FILES, EMBED_LINKS, CONNECT, SPEAK\n")
+    out.push("  @muted      VIEW_CHANNEL (send off) — for time-outs\n")
+    out.push("\n")
+    out.push("CHANNELS (12) grouped under categories\n")
+    out.push("  [START]\n")
+    out.push("    #welcome            (text)   read-only\n")
+    out.push("    #rules              (text)   read-only\n")
+    out.push("    #roles              (text)   reaction-role self-assign\n")
+    out.push("  [COMMUNITY]\n")
+    out.push("    #general            (text)\n")
+    out.push("    #memes              (text)\n")
+    out.push("    #media              (text)\n")
+    out.push("  [EVENTS]\n")
+    out.push("    #announcements      (text)   @mod + post-only\n")
+    out.push("  [VOICE]\n")
+    out.push("    Lounge 1..3         (voice)\n")
+    out.push("    Stage               (stage)  for events\n")
+    out.push("    AFK                 (voice)\n")
+    out.push("\n")
+    out.push("Use a bot for announcements + reaction roles, enable Community features, and audit weekly.\n")
+    out
+}

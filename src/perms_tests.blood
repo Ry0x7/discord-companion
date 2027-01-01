@@ -1,0 +1,41 @@
+/// Tests for the perms namespace: resolution, aliases, OR-combination, and hex formatting.
+namespace perms_tests
+
+test "resolve finds canonical names and aliases" {
+    assert perms.resolve("ADMINISTRATOR") == .Some(8)
+    assert perms.resolve("admin") == .Some(8)
+    assert perms.resolve("send_messages") == .Some(2048)
+    assert perms.resolve("send") == .Some(2048)
+}
+
+test "resolve returns none for unknown names" {
+    let r = perms.resolve("not_a_perm")
+    assert match r {
+        .None => true,
+        .Some(_) => false,
+    }
+}
+
+test "combine ORs the bits of every name" {
+    // ADMINISTRATOR (8) | SEND_MESSAGES (2048) = 2056
+    assert perms.combine(["admin", "send"]) == .Some(2056)
+}
+
+test "combine returns none when any name is unknown" {
+    let r = perms.combine(["admin", "bogus"])
+    assert match r {
+        .None => true,
+        .Some(_) => false,
+    }
+}
+
+test "table covers all 31 permissions" {
+    assert perms.table().len() == 31
+}
+
+test "hex_u64 formats values with a 0x prefix" {
+    assert perms.hex_u64(0) == "0x0"
+    assert perms.hex_u64(8) == "0x8"
+    assert perms.hex_u64(2056) == "0x808"
+    assert perms.hex_u64(1073741824) == "0x40000000"
+}

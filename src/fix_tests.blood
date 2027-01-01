@@ -1,0 +1,58 @@
+/// Tests for the fix namespace: word replacement, case matching, punctuation, slang, fences.
+namespace fix_tests
+
+test "fix_line replaces builtin typos" {
+    let r = fix.fix_line("teh cat", Map.new(), fix.builtin(), false, Map.new())
+    assert r.text == "the cat"
+    assert r.changes == 1
+}
+
+test "match_case uppercases an all-caps original" {
+    assert fix.match_case("TEH", "the") == "THE"
+}
+
+test "match_case capitalizes a Capitalized original" {
+    assert fix.match_case("Teh", "the") == "The"
+}
+
+test "match_case leaves a lowercase original alone" {
+    assert fix.match_case("teh", "the") == "the"
+}
+
+test "fix collapses a run of 3+ bangs to one" {
+    let r = fix.fix_line("wow!!!", Map.new(), Map.new(), false, Map.new())
+    assert r.text == "wow!"
+    assert r.changes == 1
+}
+
+test "fix removes a space before punctuation" {
+    let r = fix.fix_line("hi , there", Map.new(), Map.new(), false, Map.new())
+    assert r.text == "hi, there"
+}
+
+test "fix --slang expands slang" {
+    let r = fix.fix_line("idk", Map.new(), Map.new(), true, fix.slang())
+    assert r.text == "i don't know"
+}
+
+test "fix.run passes code fences through untouched" {
+    let text = "```\nteh code\n```\nteh text"
+    let r = fix.run(text, Map.new(), fix.builtin(), false)
+    assert r.text.contains("teh code")
+    assert r.text.contains("the text")
+}
+
+test "ascii_lower lowercases only ASCII" {
+    assert fix.ascii_lower("HeLLo") == "hello"
+}
+
+test "is_all_caps needs letters and no lowercase" {
+    assert fix.is_all_caps("HELLO")
+    assert !fix.is_all_caps("Hello")
+    assert !fix.is_all_caps("123")
+}
+
+test "upper_first uppercases the first letter" {
+    assert fix.upper_first("hello") == "Hello"
+    assert fix.upper_first("") == ""
+}
